@@ -88,6 +88,8 @@ let currentScanData = null;
 let autoClaimTimer = null;
 let allStudents = []; // 儲存全班資料（從 exportData 取得）
 let manualFromCamera = false; // 追蹤是否從相機進入手動輸入
+let dataLoaded = false; // 數據是否已載入完成
+let dataLoading = true; // 數據是否正在載入
 
 // 使用 fetch 呼叫後端 API
 async function apiRequest(action, data) {
@@ -105,13 +107,18 @@ async function apiRequest(action, data) {
 
 // 頁面載入時一次性取得全班資料
 async function loadAllData() {
+    dataLoading = true;
     const res = await apiRequest('exportData', {});
     if (res.success) {
         allStudents = res.data;
+        dataLoaded = true;
+        dataLoading = false;
         console.log("已載入 " + allStudents.length + " 筆學生資料");
         console.log("第一筆資料:", allStudents[0]);
         alert("✅ 已載入 " + allStudents.length + " 筆資料（班別：" + allStudents.filter(s => s.class).length + " 人有班別）");
     } else {
+        dataLoaded = false;
+        dataLoading = false;
         console.error("載入失敗:", res);
         alert("❌ 載入資料失敗！\n" + (res.error || "未知錯誤"));
     }
@@ -220,8 +227,13 @@ function closeModal() {
 
 // ========== 手動輸入功能 ==========
 
-// 從相機畫面打開手動輸入
-document.getElementById("toManualBtn").onclick = openManualFromCamera;
+function checkDataLoaded() {
+    if (!dataLoaded) {
+        alert("⚠️ 請等待數據載入完成！\n數據正在載入中，請稍候再操作。");
+        return false;
+    }
+    return true;
+}
 
 function openManualFromCamera() {
     // 相機正在運行就停止（等待停止完成）
@@ -247,9 +259,6 @@ function openManualFromCamera() {
         populateClassSelect();
     }
 }
-
-// 打開手動輸入 Modal（從初始頁面）
-document.getElementById("manualBtn").onclick = openManualModal;
 
 function openManualModal() {
     manualFromCamera = false;
@@ -359,9 +368,38 @@ async function submitManualSelect() {
     }
 }
 
-document.getElementById("startBtn").onclick = startCamera;
-document.getElementById("cameraToggleBtn").onclick = () => { useFront = !useFront; startCamera(); };
-document.getElementById("reloadBtn").onclick = startCamera;
+// ========== 按鈕綁定（放在所有函數定義之後）==========
+
+// 啟動鏡頭按鈕
+document.getElementById("startBtn").onclick = async function() {
+    if (!checkDataLoaded()) return;
+    await startCamera();
+};
+
+// 切換鏡頭按鈕
+document.getElementById("cameraToggleBtn").onclick = async function() {
+    if (!checkDataLoaded()) return;
+    useFront = !useFront;
+    await startCamera();
+};
+
+// 重新掃描按鈕
+document.getElementById("reloadBtn").onclick = async function() {
+    if (!checkDataLoaded()) return;
+    await startCamera();
+};
+
+// 手動輸入按鈕（從初始頁面）
+document.getElementById("manualBtn").onclick = function() {
+    if (!checkDataLoaded()) return;
+    openManualModal();
+};
+
+// 從相機畫面打開手動輸入
+document.getElementById("toManualBtn").onclick = function() {
+    if (!checkDataLoaded()) return;
+    openManualFromCamera();
+};
 
 </script>
 </body>
