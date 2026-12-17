@@ -80,7 +80,7 @@
 <audio id="errSound" src="https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg"></audio>
 
 <script>
-const API_URL = "https://script.google.com/macros/s/AKfycbyFID7ByyN5Is_L481L64P19s5nD_4PnJlEWUHB9ta0dEdohrlp9uACoCoJDn_qvI7a/exec"; 
+const API_URL = "https://script.google.com/macros/s/AKfycbxQci5yiTY6c2jGcXSlmOz4Pq6gFlTNVUato2En01xT-c7YjJvGOT5kZXzxgW5CpvsGRA/exec"; 
 
 let useFront = false;
 let html5Qrcode = null;
@@ -121,6 +121,17 @@ async function loadAllData() {
 loadAllData();
 
 async function startCamera() {
+    // 先確保舊相機完全停止
+    if (html5Qrcode) {
+        try {
+            if (html5Qrcode.isScanning) {
+                await html5Qrcode.stop();
+            }
+        } catch (err) {
+            console.warn("清理舊相機實例:", err);
+        }
+    }
+    
     document.getElementById("setupSection").style.display = "none";
     document.getElementById("controlSection").style.display = "block";
     document.getElementById("result").innerHTML = "";
@@ -213,18 +224,28 @@ function closeModal() {
 document.getElementById("toManualBtn").onclick = openManualFromCamera;
 
 function openManualFromCamera() {
-    // 相機正在運行就停止
+    // 相機正在運行就停止（等待停止完成）
     if (html5Qrcode && html5Qrcode.isScanning) {
-        html5Qrcode.stop();
+        html5Qrcode.stop().then(() => {
+            // 隱藏相機控制區和結果
+            document.getElementById("controlSection").style.display = "none";
+            document.getElementById("result").innerHTML = "";
+            // 標記來源為相機
+            manualFromCamera = true;
+            // 顯示手動輸入 Modal
+            document.getElementById("manualModal").style.display = "flex";
+            populateClassSelect();
+        }).catch(err => {
+            console.error("停止相機失敗:", err);
+        });
+    } else {
+        // 相機未在運行，直接顯示 Modal
+        document.getElementById("controlSection").style.display = "none";
+        document.getElementById("result").innerHTML = "";
+        manualFromCamera = true;
+        document.getElementById("manualModal").style.display = "flex";
+        populateClassSelect();
     }
-    // 隱藏相機控制區和結果
-    document.getElementById("controlSection").style.display = "none";
-    document.getElementById("result").innerHTML = "";
-    // 標記來源為相機
-    manualFromCamera = true;
-    // 顯示手動輸入 Modal
-    document.getElementById("manualModal").style.display = "flex";
-    populateClassSelect();
 }
 
 // 打開手動輸入 Modal（從初始頁面）
@@ -242,11 +263,15 @@ function closeManualModal() {
 }
 
 // 取消按鈕 — 根據來源恢復正確畫面
-document.getElementById("cancelBtn").onclick = function() {
+document.getElementById("cancelBtn").onclick = async function() {
     closeManualModal();
     if (manualFromCamera) {
         document.getElementById("controlSection").style.display = "block";
-        startCamera();  // 重新啟動相機
+        // 確保相機完全停止後才重新啟動
+        if (html5Qrcode && html5Qrcode.isScanning) {
+            await html5Qrcode.stop();
+        }
+        await startCamera();
     } else {
         document.getElementById("setupSection").style.display = "block";
     }
@@ -309,8 +334,7 @@ async function submitManualSelect() {
         showResult("❌ 查無資料", true);
         // 根據來源恢復正確畫面
         if (manualFromCamera) {
-            document.getElementById("controlSection").style.display = "block";
-            startCamera();
+            await startCamera();
         } else {
             document.getElementById("setupSection").style.display = "block";
         }
@@ -318,8 +342,7 @@ async function submitManualSelect() {
         showResult(`👤 ${res.name}<br>⚠️ 已超過限制`, true);
         // 根據來源恢復正確畫面
         if (manualFromCamera) {
-            document.getElementById("controlSection").style.display = "block";
-            startCamera();
+            await startCamera();
         } else {
             document.getElementById("setupSection").style.display = "block";
         }
@@ -328,8 +351,7 @@ async function submitManualSelect() {
         showResult(`👤 ${res.name}<br>🏫 ${res.className}`, false);
         // 根據來源恢復正確畫面
         if (manualFromCamera) {
-            document.getElementById("controlSection").style.display = "block";
-            startCamera();
+            await startCamera();
         } else {
             document.getElementById("setupSection").style.display = "block";
         }
