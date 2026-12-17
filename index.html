@@ -237,31 +237,25 @@ function checkDataLoaded() {
     return true;
 }
 
-function openManualFromCamera() {
+async function openManualFromCamera() {
     // 相機正在運行就停止（等待停止完成）
     if (html5Qrcode && html5Qrcode.isScanning) {
-        html5Qrcode.stop().then(() => {
-            // 隱藏相機控制區、鏡頭畫面和結果
-            document.getElementById("controlSection").style.display = "none";
-            document.getElementById("video").style.display = "none";
-            document.getElementById("result").innerHTML = "";
-            // 標記來源為相機
-            manualFromCamera = true;
-            // 顯示手動輸入 Modal
-            document.getElementById("manualModal").style.display = "flex";
-            populateClassSelect();
-        }).catch(err => {
+        try {
+            await html5Qrcode.stop();
+        } catch (err) {
             console.error("停止相機失敗:", err);
-        });
-    } else {
-        // 相機未在運行，直接顯示 Modal
-        document.getElementById("controlSection").style.display = "none";
-        document.getElementById("video").style.display = "none";
-        document.getElementById("result").innerHTML = "";
-        manualFromCamera = true;
-        document.getElementById("manualModal").style.display = "flex";
-        populateClassSelect();
+        }
     }
+    // 回到初次頁面（隱藏控制區、顯示啟動按鈕頁面）
+    document.getElementById("controlSection").style.display = "none";
+    document.getElementById("video").style.display = "none";
+    document.getElementById("result").innerHTML = "";
+    document.getElementById("setupSection").style.display = "block";
+    // 標記來源為相機（完成後恢復相機頁面）
+    manualFromCamera = true;
+    // 顯示手動輸入 Modal
+    document.getElementById("manualModal").style.display = "flex";
+    populateClassSelect();
 }
 
 function openManualModal() {
