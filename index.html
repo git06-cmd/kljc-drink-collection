@@ -32,6 +32,7 @@
 
 <div id="controlSection" style="display:none;">
     <button id="cameraToggleBtn" class="btn">🔄 切換鏡頭</button>
+    <button id="toManualBtn" class="btn btn-manual">✏️ 手動輸入</button>
     <button id="reloadBtn" class="btn">🔄 重新掃描</button>
 </div>
 
@@ -207,16 +208,26 @@ function closeModal() {
 
 // ========== 手動輸入功能 ==========
 
-// 打開手動輸入 Modal
-document.getElementById("manualBtn").onclick = openManualModal;
+// 從相機畫面打開手動輸入
+document.getElementById("toManualBtn").onclick = openManualFromCamera;
 
-function openManualModal() {
-    // 如果相機正在運行，先停止
+function openManualFromCamera() {
+    // 相機正在運行就停止
     if (html5Qrcode && html5Qrcode.isScanning) {
         html5Qrcode.stop();
     }
-    document.getElementById("setupSection").style.display = "none";
+    // 隱藏相機控制區和結果
     document.getElementById("controlSection").style.display = "none";
+    document.getElementById("result").innerHTML = "";
+    // 顯示手動輸入 Modal
+    document.getElementById("manualModal").style.display = "flex";
+    populateClassSelect();
+}
+
+// 打開手動輸入 Modal（從初始頁面）
+document.getElementById("manualBtn").onclick = openManualModal;
+
+function openManualModal() {
     document.getElementById("manualModal").style.display = "flex";
     populateClassSelect();
 }
