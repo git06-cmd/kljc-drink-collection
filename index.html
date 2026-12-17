@@ -107,6 +107,11 @@ async function loadAllData() {
     if (res.success) {
         allStudents = res.data;
         console.log("已載入 " + allStudents.length + " 筆學生資料");
+        console.log("第一筆資料:", allStudents[0]);
+        alert("✅ 已載入 " + allStudents.length + " 筆資料（班別：" + allStudents.filter(s => s.class).length + " 人有班別）");
+    } else {
+        console.error("載入失敗:", res);
+        alert("❌ 載入資料失敗！\n" + (res.error || "未知錯誤"));
     }
 }
 
