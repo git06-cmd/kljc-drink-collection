@@ -71,7 +71,7 @@
         
         <div style="margin-top:15px;">
             <button class="modal-btn" onclick="submitManualSelect()" style="background:#28a745;">確認</button>
-            <button class="modal-btn modal-btn-red" onclick="closeManualModal()">取消</button>
+            <button class="modal-btn modal-btn-red" id="cancelBtn">取消</button>
         </div>
     </div>
 </div>
@@ -87,6 +87,7 @@ let html5Qrcode = null;
 let currentScanData = null;
 let autoClaimTimer = null;
 let allStudents = []; // 儲存全班資料（從 exportData 取得）
+let manualFromCamera = false; // 追蹤是否從相機進入手動輸入
 
 // 使用 fetch 呼叫後端 API
 async function apiRequest(action, data) {
@@ -107,16 +108,13 @@ async function loadAllData() {
     const res = await apiRequest('exportData', {});
     if (res.success) {
         allStudents = res.data;
-        console.log("已載入 " + allStudents.length + " 筆學生資料");
-        console.log("第一筆資料:", allStudents[0]);
-        alert("✅ 已載入 " + allStudents.length + " 筆資料（班別：" + allStudents.filter(s => s.class).length + " 人有班別）");
+        console.log("已載入 " + allStudents.length + " 筆學生資料（班別：" + allStudents.filter(s => s.class && s.class.trim() !== '').length + " 人有班別）");
     } else {
         console.error("載入失敗:", res);
-        alert("❌ 載入資料失敗！\n" + (res.error || "未知錯誤"));
     }
 }
 
-// 在頁面載入時呼叫
+// 在頁面載入時呼叫（靜默載入，不彈 alert）
 loadAllData();
 
 async function startCamera() {
@@ -219,6 +217,8 @@ function openManualFromCamera() {
     // 隱藏相機控制區和結果
     document.getElementById("controlSection").style.display = "none";
     document.getElementById("result").innerHTML = "";
+    // 標記來源為相機
+    manualFromCamera = true;
     // 顯示手動輸入 Modal
     document.getElementById("manualModal").style.display = "flex";
     populateClassSelect();
@@ -228,6 +228,7 @@ function openManualFromCamera() {
 document.getElementById("manualBtn").onclick = openManualModal;
 
 function openManualModal() {
+    manualFromCamera = false;
     document.getElementById("manualModal").style.display = "flex";
     populateClassSelect();
 }
@@ -235,9 +236,18 @@ function openManualModal() {
 // 關閉手動輸入 Modal
 function closeManualModal() {
     document.getElementById("manualModal").style.display = "none";
-    // 恢復顯示設定區
-    document.getElementById("setupSection").style.display = "block";
 }
+
+// 取消按鈕 — 根據來源恢復正確畫面
+document.getElementById("cancelBtn").onclick = function() {
+    closeManualModal();
+    if (manualFromCamera) {
+        document.getElementById("controlSection").style.display = "block";
+        startCamera();  // 重新啟動相機
+    } else {
+        document.getElementById("setupSection").style.display = "block";
+    }
+};
 
 // 填充第一層下拉選單（班別）
 function populateClassSelect() {
@@ -294,13 +304,32 @@ async function submitManualSelect() {
     
     if (!res.matched) {
         showResult("❌ 查無資料", true);
-        document.getElementById("setupSection").style.display = "block";
+        // 根據來源恢復正確畫面
+        if (manualFromCamera) {
+            document.getElementById("controlSection").style.display = "block";
+            startCamera();
+        } else {
+            document.getElementById("setupSection").style.display = "block";
+        }
     } else if (!res.allowed) {
         showResult(`👤 ${res.name}<br>⚠️ 已超過限制`, true);
-        document.getElementById("setupSection").style.display = "block";
+        // 根據來源恢復正確畫面
+        if (manualFromCamera) {
+            document.getElementById("controlSection").style.display = "block";
+            startCamera();
+        } else {
+            document.getElementById("setupSection").style.display = "block";
+        }
         showModal('warning', `<b style="color:red;">${res.name}</b><br>已領取完畢！`);
     } else {
         showResult(`👤 ${res.name}<br>🏫 ${res.className}`, false);
+        // 根據來源恢復正確畫面
+        if (manualFromCamera) {
+            document.getElementById("controlSection").style.display = "block";
+            startCamera();
+        } else {
+            document.getElementById("setupSection").style.display = "block";
+        }
         showChoiceModal(res);
     }
 }
