@@ -127,7 +127,7 @@ async function loadAllData() {
 // 在頁面載入時呼叫
 loadAllData();
 
-async function startCamera() {
+async function startCamera(clearResult = true) {
     // 先確保舊相機完全停止
     if (html5Qrcode) {
         try {
@@ -141,7 +141,9 @@ async function startCamera() {
     
     document.getElementById("setupSection").style.display = "none";
     document.getElementById("controlSection").style.display = "block";
-    document.getElementById("result").innerHTML = "";
+    if (clearResult) {
+        document.getElementById("result").innerHTML = "";
+    }
     
     const config = { fps: 10, qrbox: 250 };
     const videoConstraints = { facingMode: useFront ? "user" : "environment" };
@@ -239,8 +241,9 @@ function openManualFromCamera() {
     // 相機正在運行就停止（等待停止完成）
     if (html5Qrcode && html5Qrcode.isScanning) {
         html5Qrcode.stop().then(() => {
-            // 隱藏相機控制區和結果
+            // 隱藏相機控制區、鏡頭畫面和結果
             document.getElementById("controlSection").style.display = "none";
+            document.getElementById("video").style.display = "none";
             document.getElementById("result").innerHTML = "";
             // 標記來源為相機
             manualFromCamera = true;
@@ -253,6 +256,7 @@ function openManualFromCamera() {
     } else {
         // 相機未在運行，直接顯示 Modal
         document.getElementById("controlSection").style.display = "none";
+        document.getElementById("video").style.display = "none";
         document.getElementById("result").innerHTML = "";
         manualFromCamera = true;
         document.getElementById("manualModal").style.display = "flex";
