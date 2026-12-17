@@ -11,11 +11,13 @@
     #result { margin-top:20px; color:#006600; font-weight:bold; font-size:1.2rem; }
     .btn { display:block; width: 80%; max-width: 300px; padding:15px; margin:15px auto; background:#0066cc; color:#fff; border:none; border-radius:8px; font-size:18px; cursor:pointer; }
     .btn-start { background: #28a745; font-size: 22px; font-weight: bold; }
+    .btn-manual { background: #ff9900; }
     /* 彈出視窗樣式 */
     .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 9999; justify-content: center; align-items: center; }
     .modal-box { background: #fff; padding: 25px; border-radius: 12px; width: 80%; max-width: 300px; }
     .modal-btn { background: #0066cc; color: white; border: none; padding: 12px; margin: 5px 0; width: 100%; border-radius: 6px; font-size: 18px; }
     .modal-btn-red { background: #cc0000; }
+    .manual-select { width: 100%; padding: 10px; margin: 5px 0 15px 0; border: 1px solid #ccc; border-radius: 6px; font-size: 16px; }
 </style>
 </head>
 <body>
@@ -25,6 +27,7 @@
 <div id="setupSection">
     <p>請點擊按鈕啟動相機</p>
     <button id="startBtn" class="btn btn-start">🚀 啟動鏡頭</button>
+    <button id="manualBtn" class="btn btn-manual">✏️ 手動輸入</button>
 </div>
 
 <div id="controlSection" style="display:none;">
@@ -49,44 +52,66 @@
     </div>
 </div>
 
+<!-- 手動輸入 Modal -->
+<div id="manualModal" class="modal-overlay">
+    <div class="modal-box" style="max-width:350px;">
+        <h2>✏️ 手動輸入</h2>
+        <p>請依序選擇班別和姓名</p>
+        
+        <label>第一層：班別</label>
+        <select id="classSelect" class="manual-select">
+            <option value="">-- 選擇班別 --</option>
+        </select>
+        
+        <label>第二層：學生姓名</label>
+        <select id="nameSelect" class="manual-select">
+            <option value="">-- 選擇姓名 --</option>
+        </select>
+        
+        <div style="margin-top:15px;">
+            <button class="modal-btn" onclick="submitManualSelect()" style="background:#28a745;">確認</button>
+            <button class="modal-btn modal-btn-red" onclick="closeManualModal()">取消</button>
+        </div>
+    </div>
+</div>
+
 <audio id="okSound" src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg"></audio>
 <audio id="errSound" src="https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg"></audio>
 
 <script>
-const API_URL = "https://script.google.com/macros/s/AKfycbw9Z26gmpHiv_e1yj_sMYYnv22Y9dLQvyoZt50EhM4dbbeEWqKYJlf0xCreB78fHO0-/exec"; 
+const API_URL = "https://script.google.com/macros/s/AKfycbyFID7ByyN5Is_L481L64P19s5nD_4PnJlEWUHB9ta0dEdohrlp9uACoCoJDn_qvI7a/exec"; 
 
 let useFront = false;
 let html5Qrcode = null;
 let currentScanData = null;
 let autoClaimTimer = null;
+let allStudents = []; // 儲存全班資料（從 exportData 取得）
 
 // 使用 fetch 呼叫後端 API
-async function callAPI(action, data = {}) {
+async function apiRequest(action, data) {
     try {
         const response = await fetch(API_URL, {
             method: 'POST',
-            mode: 'no-cors', // 注意：no-cors 模式下無法讀取回傳值，需要改用這種方式或處理 CORS
             body: JSON.stringify({ action, ...data })
         });
-
-        const res = await fetch(API_URL, {
-            method: 'POST',
-            body: JSON.stringify({ action, ...data })
-        });
-        return await res.json();
+        return await response.json();
     } catch (err) {
         console.error("API Error:", err);
         return { success: false, error: "網路連線錯誤" };
     }
 }
 
-async function apiRequest(action, data) {
-    const response = await fetch(API_URL, {
-        method: 'POST',
-        body: JSON.stringify({ action, ...data })
-    });
-    return await response.json();
+// 頁面載入時一次性取得全班資料
+async function loadAllData() {
+    const res = await apiRequest('exportData', {});
+    if (res.success) {
+        allStudents = res.data;
+        console.log("已載入 " + allStudents.length + " 筆學生資料");
+    }
 }
+
+// 在頁面載入時呼叫
+loadAllData();
 
 async function startCamera() {
     document.getElementById("setupSection").style.display = "none";
@@ -173,6 +198,95 @@ function showModal(type, msg) {
 
 function closeModal() {
     document.getElementById("customModal").style.display = "none";
+}
+
+// ========== 手動輸入功能 ==========
+
+// 打開手動輸入 Modal
+document.getElementById("manualBtn").onclick = openManualModal;
+
+function openManualModal() {
+    // 如果相機正在運行，先停止
+    if (html5Qrcode && html5Qrcode.isScanning) {
+        html5Qrcode.stop();
+    }
+    document.getElementById("setupSection").style.display = "none";
+    document.getElementById("controlSection").style.display = "none";
+    document.getElementById("manualModal").style.display = "flex";
+    populateClassSelect();
+}
+
+// 關閉手動輸入 Modal
+function closeManualModal() {
+    document.getElementById("manualModal").style.display = "none";
+    // 恢復顯示設定區
+    document.getElementById("setupSection").style.display = "block";
+}
+
+// 填充第一層下拉選單（班別）
+function populateClassSelect() {
+    const classSelect = document.getElementById("classSelect");
+    classSelect.innerHTML = '<option value="">-- 選擇班別 --</option>';
+    
+    // 取出所有不重複的班別（過濾掉空字串的老師資料），再排序
+    const classes = [...new Set(allStudents
+        .filter(s => s.class && s.class.trim() !== '')
+        .map(s => s.class))].sort();
+    
+    classes.forEach(cls => {
+        const opt = document.createElement("option");
+        opt.value = cls;
+        opt.innerText = cls;
+        classSelect.appendChild(opt);
+    });
+}
+
+// 當班別改變時，自動填充第二層下拉選單（姓名）
+document.getElementById("classSelect").onchange = function() {
+    populateNameSelect(this.value);
+};
+
+function populateNameSelect(selectedClass) {
+    const nameSelect = document.getElementById("nameSelect");
+    nameSelect.innerHTML = '<option value="">-- 選擇姓名 --</option>';
+    
+    if (!selectedClass) return;
+    
+    // 篩選出該班的所有學生
+    const students = allStudents.filter(s => s.class === selectedClass);
+    
+    students.forEach(s => {
+        const opt = document.createElement("option");
+        opt.value = s.code;  // 把 code 存在 value 裡
+        opt.innerText = s.name;
+        nameSelect.appendChild(opt);
+    });
+}
+
+// 確認按鈕 → 執行查狀態流程
+async function submitManualSelect() {
+    const code = document.getElementById("nameSelect").value;
+    if (!code) {
+        alert("請選擇學生姓名");
+        return;
+    }
+    
+    closeManualModal();
+    
+    const code7 = code.substring(0, 7);
+    const res = await apiRequest('checkStatus', { qrText: code7 });
+    
+    if (!res.matched) {
+        showResult("❌ 查無資料", true);
+        document.getElementById("setupSection").style.display = "block";
+    } else if (!res.allowed) {
+        showResult(`👤 ${res.name}<br>⚠️ 已超過限制`, true);
+        document.getElementById("setupSection").style.display = "block";
+        showModal('warning', `<b style="color:red;">${res.name}</b><br>已領取完畢！`);
+    } else {
+        showResult(`👤 ${res.name}<br>🏫 ${res.className}`, false);
+        showChoiceModal(res);
+    }
 }
 
 document.getElementById("startBtn").onclick = startCamera;
