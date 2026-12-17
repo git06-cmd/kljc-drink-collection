@@ -87,7 +87,7 @@ let html5Qrcode = null;
 let currentScanData = null;
 let autoClaimTimer = null;
 let allStudents = []; // 儲存全班資料（從 exportData 取得）
-let manualFromCamera = false; // 追蹤是否從相機進入手動輸入
+// manualFromCamera 已移除：相機頁面手動輸入直接回初次頁面
 let dataLoaded = false; // 數據是否已載入完成
 let dataLoading = true; // 數據是否正在載入
 
@@ -238,29 +238,7 @@ function checkDataLoaded() {
     return true;
 }
 
-async function openManualFromCamera() {
-    // 相機正在運行就停止（等待停止完成）
-    if (html5Qrcode && html5Qrcode.isScanning) {
-        try {
-            await html5Qrcode.stop();
-        } catch (err) {
-            console.error("停止相機失敗:", err);
-        }
-    }
-    // 回到初次頁面（隱藏控制區、顯示啟動按鈕頁面）
-    document.getElementById("controlSection").style.display = "none";
-    document.getElementById("video").style.display = "none";
-    document.getElementById("result").innerHTML = "";
-    document.getElementById("setupSection").style.display = "block";
-    // 標記來源為相機（完成後恢復相機頁面）
-    manualFromCamera = true;
-    // 顯示手動輸入 Modal
-    document.getElementById("manualModal").style.display = "flex";
-    populateClassSelect();
-}
-
 function openManualModal() {
-    manualFromCamera = false;
     document.getElementById("manualModal").style.display = "flex";
     populateClassSelect();
 }
@@ -270,19 +248,10 @@ function closeManualModal() {
     document.getElementById("manualModal").style.display = "none";
 }
 
-// 取消按鈕 — 根據來源恢復正確畫面
-document.getElementById("cancelBtn").onclick = async function() {
+// 取消按鈕 → 回到初次頁面
+document.getElementById("cancelBtn").onclick = function() {
     closeManualModal();
-    if (manualFromCamera) {
-        document.getElementById("controlSection").style.display = "block";
-        // 確保相機完全停止後才重新啟動
-        if (html5Qrcode && html5Qrcode.isScanning) {
-            await html5Qrcode.stop();
-        }
-        await startCamera();
-    } else {
-        document.getElementById("setupSection").style.display = "block";
-    }
+    document.getElementById("setupSection").style.display = "block";
 };
 
 // 填充第一層下拉選單（班別）
@@ -340,29 +309,14 @@ async function submitManualSelect() {
     
     if (!res.matched) {
         showResult("❌ 查無資料", true);
-        // 根據來源恢復正確畫面
-        if (manualFromCamera) {
-            await startCamera();
-        } else {
-            document.getElementById("setupSection").style.display = "block";
-        }
+        document.getElementById("setupSection").style.display = "block";
     } else if (!res.allowed) {
         showResult(`👤 ${res.name}<br>⚠️ 已超過限制`, true);
-        // 根據來源恢復正確畫面
-        if (manualFromCamera) {
-            await startCamera();
-        } else {
-            document.getElementById("setupSection").style.display = "block";
-        }
+        document.getElementById("setupSection").style.display = "block";
         showModal('warning', `<b style="color:red;">${res.name}</b><br>已領取完畢！`);
     } else {
         showResult(`👤 ${res.name}<br>🏫 ${res.className}`, false);
-        // 根據來源恢復正確畫面
-        if (manualFromCamera) {
-            await startCamera();
-        } else {
-            document.getElementById("setupSection").style.display = "block";
-        }
+        document.getElementById("setupSection").style.display = "block";
         showChoiceModal(res);
     }
 }
@@ -394,10 +348,18 @@ document.getElementById("manualBtn").onclick = function() {
     openManualModal();
 };
 
-// 從相機畫面打開手動輸入
-document.getElementById("toManualBtn").onclick = function() {
+// 從相機畫面打開手動輸入 → 直接回初次頁面
+document.getElementById("toManualBtn").onclick = async function() {
     if (!checkDataLoaded()) return;
-    openManualFromCamera();
+    // 停止相機
+    if (html5Qrcode && html5Qrcode.isScanning) {
+        await html5Qrcode.stop();
+    }
+    // 回到初次頁面
+    document.getElementById("controlSection").style.display = "none";
+    document.getElementById("video").style.display = "none";
+    document.getElementById("result").innerHTML = "";
+    document.getElementById("setupSection").style.display = "block";
 };
 
 </script>
